@@ -73,6 +73,18 @@ export const stoutHalfling: SpeciesData = {
 			effects: [{ target: 'features', action: 'add', value: 'Brave' }]
 		},
 		{
+			name: 'Halfling Nimbleness',
+			id: 'lightfoot_halfling_nimbleness',
+			description: {
+				blocks: [
+					{ type: 'text', text: 'You can move through the space of any creature that is of a size larger than yours.' },
+				]
+			},
+			source: 'lightfoot_halfling',
+			importance: 'minor',
+			effects: [{ target: 'features', action: 'add', value: 'Halfling Nimbleness' }]
+		},
+		{
 			name: 'Stout Resilience',
 			id: 'stout_halfling_resilience',
 			description: {

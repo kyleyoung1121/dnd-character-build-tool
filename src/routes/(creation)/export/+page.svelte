@@ -156,11 +156,11 @@
 	{/if}
 </div>
 
-<div class="beast-page-export" id="beast-page-export" style="display: none;">
+<div class="beast-page-export" id="beast-page-export" style="position: fixed; top: 0; left: -10000px; pointer-events: none;">
 	<BeastPageExport/>
 </div>
 
-<div class="spell-page-export" id="spell-page-export" style="display: none;">
+<div class="spell-page-export" id="spell-page-export" style="position: fixed; top: 0; left: -20000px; pointer-events: none;">
 	<SpellPageExport/>
 </div>
 
@@ -171,7 +171,7 @@
 	}
 	
 	.spell-page-export {
-        width: 8848px;
+        width: 1106px;
         height: 1428px;
 	}
 

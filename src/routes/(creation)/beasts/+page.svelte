@@ -11,7 +11,7 @@
 	let selectedBeasts = new Map<string, any>(); // Map for consistency with spells pattern
 	
 	// Determine max selections based on character
-	$: maxSelections = isBeastMaster ? 1 : 3;
+	$: maxSelections = isBeastMaster ? 1 : isPactOfChain ? 2 : 3;
 	$: MAX_SELECTIONS = maxSelections; // Keep constant name for template compatibility
 	$: REQUIRED_SELECTIONS = 1
 

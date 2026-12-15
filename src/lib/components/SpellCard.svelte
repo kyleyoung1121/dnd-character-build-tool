@@ -57,7 +57,7 @@
                 </div>
             </div>
 
-            <p class="description">{spell?.description}</p>
+            <p class="description" style="white-space: pre-line">{spell?.description}</p>
         </div>
     </div>
 </div>

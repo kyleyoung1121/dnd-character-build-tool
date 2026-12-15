@@ -985,7 +985,6 @@ async function fillBeastsPage(
 	doc.getForm().flatten();
 
 	const elementToPrint = document.getElementById('beast-page-export');
-	elementToPrint?.setAttribute('style', '');
 	
 	if (elementToPrint) {
 		// Convert HTML element into data URL
@@ -1004,8 +1003,6 @@ async function fillBeastsPage(
 			height: 720,
 		});
 	}
-
-	elementToPrint?.setAttribute('style', "display: none;");
 }
 
 
@@ -1133,6 +1130,62 @@ async function findSpellStats(data: CharacterSheetData): Promise<{
 }
 
 
+const COLUMN_IDS = [
+	'spells-column-one',
+	'spells-column-two',
+	'spells-column-three',
+	'spells-column-four'
+];
+
+// Where columns go on a spell page, in PDF points.
+// The aspect ratio of SLOT_W:SLOT_H must match COLUMN_WIDTH:COLUMN_HEIGHT in
+// SpellPageExport, or the images will be squished.
+const SLOT_W = 553;
+const SLOT_H = 714;
+const SLOT_X = [26, 306];
+const SLOT_Y = 0;
+
+// SpellPageExport renders its columns only after measuring, so wait for them
+async function waitForSpellColumns(timeoutMs = 5000): Promise<HTMLElement[]> {
+	const start = performance.now();
+	while (!document.getElementById(COLUMN_IDS[COLUMN_IDS.length - 1])) {
+		if (performance.now() - start > timeoutMs) {
+			throw new Error('Spell columns were not rendered in time');
+		}
+		await new Promise((r) => setTimeout(r, 50));
+	}
+	return COLUMN_IDS.map((id) => document.getElementById(id) as HTMLElement);
+}
+
+async function columnToPngBytes(column: HTMLElement): Promise<ArrayBuffer> {
+	const canvas = await html2canvas(column, { backgroundColor: null, scale: 2 });
+	return fetch(canvas.toDataURL('image/png')).then((res) => res.arrayBuffer());
+}
+
+// Draw up to two columns onto a spell page
+async function drawColumnsOnPage(
+	pdfDoc: any, // the PDFDocument that owns the page (pagesData[n].page)
+	columns: HTMLElement[] // one or two column elements
+) {
+	const page = pdfDoc.getPage(0);
+
+	for (let i = 0; i < columns.length; i++) {
+		// Skip empty columns so we never embed a blank image
+		if (columns[i].children.length === 0) continue;
+
+		const bytes = await columnToPngBytes(columns[i]);
+		const img = await pdfDoc.embedPng(bytes);
+
+		page.drawImage(img, {
+			x: SLOT_X[i],
+			y: SLOT_Y,
+			width: SLOT_W,
+			height: SLOT_H
+		});
+	}
+}
+
+
 async function fillSpellsPage(
 	data: CharacterSheetData,
 	pagesData: {
@@ -1143,107 +1196,49 @@ async function fillSpellsPage(
 	}[]
 ): Promise<boolean> {
 
-	let pageTwoUsed = true;
-
 	let spellStats = findSpellStats(data);
 
 	let spellAttack = (await spellStats).spellAttack;
 	let spellSave = (await spellStats).spellSave;
 
-	// Spells Page One
-	if (pagesData[0] && pagesData[0].page) {
-		
-		const form1 = pagesData[0].page.getForm();
+	const columns = await waitForSpellColumns();
 
-		fillFormField(form1, 'spell_attack', spellAttack || "+0");
-		fillFormField(form1, 'spell_save_dc', spellSave || "12");
-		
-		form1.flatten();
+	// Page 2 is needed if column 3 or 4 has any spells
+	const pageTwoUsed =
+		columns[2].children.length > 0 || columns[3].children.length > 0;
 
-		const elementToPrint = document.getElementById('spell-page-export');
-		elementToPrint?.setAttribute('style', '');
-		
-		if (elementToPrint) {
-			// Convert HTML element into data URL
-			const dataURL = (await html2canvas(elementToPrint, {backgroundColor:null})).toDataURL("image/png");
+	// html2canvas can render blank for elements far off-screen, so move the
+	// wrapper into view (behind everything) just while capturing
+	const wrapper = document.getElementById('spell-page-export') as HTMLElement;
+	const originalStyle = wrapper.getAttribute('style') ?? '';
+	wrapper.setAttribute('style', 'position: fixed; top: 0; left: 0; z-index: -1;');
 
-			// Embed Data URL into PDF
-			const pngImageBytes = await fetch(dataURL).then((res) => res.arrayBuffer());
+	try {
+		// Spells Page One: columns 1 and 2
+		if (pagesData[0] && pagesData[0].page) {
+			const form1 = pagesData[0].page.getForm();
+			fillFormField(form1, 'spell_attack', spellAttack || '+0');
+			fillFormField(form1, 'spell_save_dc', spellSave || '12');
+			form1.flatten();
 
-			const page = pagesData[0].page.getPage(0);
-			const pngImage = await pagesData[0].page.embedPng(pngImageBytes);
-
-			page.drawImage(pngImage, {
-				x: -528,
-				y: 28,
-				width: 4448,
-				height: 685,
-			});
-
-			page.drawImage(pngImage, {
-				x: 28,
-				y: 28,
-				width: 4448,
-				height: 685,
-			});
-
+			await drawColumnsOnPage(pagesData[0].page, [columns[0], columns[1]]);
 		}
 
-		elementToPrint?.setAttribute('style', "display: none;");
-	}
-	
-	// Spells Page Two
-	if (pagesData[1] && pagesData[1].page) {
-		
-		const form1 = pagesData[1].page.getForm();
+		// Spells Page Two: columns 3 and 4, only if used
+		if (pageTwoUsed && pagesData[1] && pagesData[1].page) {
+			const form2 = pagesData[1].page.getForm();
+			fillFormField(form2, 'spell_attack', spellAttack || '+0');
+			fillFormField(form2, 'spell_save_dc', spellSave || '12');
+			form2.flatten();
 
-		fillFormField(form1, 'spell_attack', spellAttack || "+0");
-		fillFormField(form1, 'spell_save_dc', spellSave || "12");
-		
-		form1.flatten();
-
-		const elementToPrint = document.getElementById('spell-page-export');
-		elementToPrint?.setAttribute('style', '');
-		
-		if (elementToPrint) {
-			// Convert HTML element into data URL
-			const dataURL = (await html2canvas(elementToPrint, {backgroundColor:null})).toDataURL("image/png");
-
-			// Embed Data URL into PDF
-			const pngImageBytes = await fetch(dataURL).then((res) => res.arrayBuffer());
-
-			const page = pagesData[1].page.getPage(0);
-			const pngImage = await pagesData[1].page.embedPng(pngImageBytes);
-
-			page.drawImage(pngImage, {
-				x: -1640,
-				y: 28,
-				width: 4448,
-				height: 685,
-			});
-
-			page.drawImage(pngImage, {
-				x: -2196,
-				y: 28,
-				width: 4448,
-				height: 685,
-			});
-
+			await drawColumnsOnPage(pagesData[1].page, [columns[2], columns[3]]);
 		}
-
-
-		const spellDiv = document.getElementById('spells-grid');
-		if (spellDiv) {
-			console.log('areSpellsOverflowing? -> ', spellDiv.scrollWidth > spellDiv.clientWidth);
-			console.log('spellDiv.scrollWidth -> ', spellDiv.scrollWidth);
-			console.log('spellDiv.clientWidth -> ', spellDiv.clientWidth);
-			console.log('spellDiv.offsetWidth -> ', spellDiv.offsetWidth);
-		}
-
-		elementToPrint?.setAttribute('style', "display: none;");
+	} finally {
+		wrapper.setAttribute('style', originalStyle);
 	}
 
 	return pageTwoUsed;
+
 }
 
 

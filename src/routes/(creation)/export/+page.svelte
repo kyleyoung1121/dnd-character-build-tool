@@ -5,6 +5,9 @@
 	import { generateCharacterSheet, downloadCharacterSheet } from '$lib/pdf/pdf-generator';
 	import { onMount } from 'svelte';
 
+	import BeastPageExport from '$lib/components/BeastPageExport.svelte';
+	import SpellPageExport from '$lib/components/SpellPageExport.svelte';
+
 	let character: Character;
 	let pdfUrl: string | null = null;
 	let isGenerating = false;
@@ -146,7 +149,25 @@
 	{/if}
 </div>
 
+<div class="beast-page-export" id="beast-page-export" style="position: fixed; top: 0; left: -10000px; pointer-events: none;">
+	<BeastPageExport/>
+</div>
+
+<div class="spell-page-export" id="spell-page-export" style="position: fixed; top: 0; left: -20000px; pointer-events: none;">
+	<SpellPageExport/>
+</div>
+
 <style>
+	.beast-page-export {
+        width: 2212px;
+        height: 2856px;
+	}
+	
+	.spell-page-export {
+        width: 1106px;
+        height: 1428px;
+	}
+
 	.export-page {
 		min-height: 100vh;
 		background: var(--color-background);
